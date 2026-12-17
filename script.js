@@ -1,3 +1,34 @@
+// Keep existing detail pages on the same menu while their static markup is unchanged.
+const legacyMenuItems = new Map([
+  ["aanbod", ["/#aanbod", "Casinotafels"]],
+  ["mogelijkheden", ["/complete-casinoavond-huren.html", "Complete casinoavond"]],
+  ["extras", ["/overig-aanbod.html", "Decoratie & extra’s"]],
+  ["contact", ["/#offerte", "Offerte aanvragen"]],
+  ["offerte", ["/#offerte", "Offerte aanvragen"]],
+]);
+document.querySelectorAll(".nav-links, #mobile-menu").forEach((menu) => {
+  const links = Array.from(menu.querySelectorAll("a"));
+  if (!links.some((link) => /^\/?#mogelijkheden$/.test(link.getAttribute("href")))) return;
+
+  links.forEach((link) => {
+    const item = legacyMenuItems.get(link.getAttribute("href")?.match(/^\/?#(\w+)$/)?.[1]);
+    if (item) [link.href, link.textContent] = item;
+  });
+  const quote = links.find((link) => link.getAttribute("href") === "/#offerte");
+  const blog = links.find((link) => link.pathname === "/blog.html");
+  const extraLinks = [
+    ["/casino-entertainment-gelegenheden.html", "Gelegenheden", blog ?? quote],
+    ["/blog.html", "Blog", quote],
+  ];
+  extraLinks.forEach(([href, label, next]) => {
+    if (links.some((link) => link.pathname === href)) return;
+    const link = document.createElement("a");
+    link.href = href;
+    link.textContent = label;
+    menu.insertBefore(link, next ?? null);
+  });
+});
+
 const sections = document.querySelectorAll("section[id]");
 const navLinks = document.querySelectorAll(".nav-links a");
 
@@ -10,7 +41,8 @@ function setActiveNav() {
   });
   navLinks.forEach((link) => {
     link.classList.remove("active");
-    if (link.getAttribute("href") === "#" + current) {
+    const here = location.pathname === "/index.html" ? "/" : location.pathname;
+    if (link.pathname === here && link.hash === "#" + current) {
       link.classList.add("active");
     }
   });
@@ -26,16 +58,46 @@ if (hamburger && mobileMenu) {
   hamburger.setAttribute("aria-controls", "mobile-menu");
   hamburger.setAttribute("aria-expanded", "false");
 
-  function closeMobileMenu() {
+  const closeMenu = document.createElement("button");
+  closeMenu.type = "button";
+  closeMenu.className = "mobile-menu-close";
+  closeMenu.textContent = "Menu sluiten";
+  mobileMenu.prepend(closeMenu);
+
+  function closeMobileMenu(restoreFocus = false) {
     mobileMenu.classList.remove("open");
     hamburger.classList.remove("open");
     hamburger.setAttribute("aria-expanded", "false");
+    if (restoreFocus) hamburger.focus();
   }
 
   hamburger.addEventListener("click", () => {
     const isOpen = mobileMenu.classList.toggle("open");
     hamburger.classList.toggle("open", isOpen);
     hamburger.setAttribute("aria-expanded", String(isOpen));
+    if (isOpen) closeMenu.focus();
+  });
+
+  closeMenu.addEventListener("click", () => closeMobileMenu(true));
+  mobileMenu.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      closeMobileMenu(true);
+    }
+    if (event.key === "Tab") {
+      const last = mobileMenu.querySelector("a:last-child");
+      if (event.shiftKey && event.target === closeMenu && last) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && event.target === last) {
+        event.preventDefault();
+        closeMenu.focus();
+      }
+    }
+  });
+
+  window.matchMedia("(max-width: 760px)").addEventListener("change", (event) => {
+    if (!event.matches) closeMobileMenu();
   });
 
   mobileMenu.querySelectorAll("a").forEach((link) => {
